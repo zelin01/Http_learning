@@ -29,4 +29,29 @@ class ModelMeta(type):
             attrs.pop(k)
         return super().__new__(mcs, name, bases, attrs)
 class Model(metaclass=ModelMeta):
-    pass
+    def __init__(self, **kwargs):
+        object.__setattr__(self, "_data",{})
+        for name, field in self.__fields__.items():
+            if name in kwargs:
+                value = kwargs[name]
+            elif field.default is not None:
+                value = field.default() if callable(field.default) else field.default
+            else:
+                value = None
+            self._data[name] = value
+
+        def __getattr__(self, item):
+            if item in self.__fields__:
+                return self._date.get(itme)
+            raise AttributeError(item)
+
+        def __setattr__(self, key, value):
+            if key in self._fields__:
+                self._date[key] = value
+            else:
+                object.__setattr__(self, key, value)
+
+        def __repr__(self):
+            parts = ", ".join("{}={}".format(k, v) for k, v in self._date.items())
+            return f"<{self.__class__.__name__}({parts})>"
+
