@@ -52,7 +52,7 @@ class Model(metaclass=ModelMeta):
 
     def __getattr__(self, item):
         if item in self.__fields__:
-            return self._data.get(item)      # ✅ _data
+            return self._data.get(item)
         raise AttributeError(item)
 
     def __setattr__(self, key, value):
