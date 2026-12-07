@@ -21,29 +21,82 @@ class Request:
                 self.headers[k.strip().lower()] = v.split()
 
 class Response:
+    STATUS = {200: "OK", 404: "Not Found", 500: "Internal Server Error"}
+    def __init__(self, body = "", status = 200, content_type = "text/html"):
+        self.body = body
+        self.status = status
+        self.content_type = content_type
+
+    def to_bytes(self) -> bytes:
+        body_bytes = self.body.encode("utf-8")
+
+        status_text = self.STATUS.get(self.status, "OK")
+
+        headers = (
+            f"HTTP/1.1 {self.status} {status_text}\r\n"
+            f"Content-Type: {self.content_type}\r\n"
+            f"Content-Length: {len(body_bytes)}\r\n"
+            f"Connection: close\r\n"
+            f"\r\n"
+        )
+
+        return headers.encode("utf-8") + body_bytes
+
+class APP:
     def __init__(self):
         self.routes = {}
 
-    def route(self, path, method = 'GET'):
-
+    def route(self, path, method = "GET"):
         def decorator(func):
             self.routes[(path, method)] = func
             return func
         return decorator
 
+    def handler(self, row_request: str) -> bytes:
+        try:
+            req = Request(row_request)
 
+            handler = self.routes.get((req.path, req.method))
+
+            if handler is None:
+                return Response("<h1> 404 Not Found</h1>", status = 404).to_bytes()
+            result = handler(req)
+
+            if isinstance(result, Response):
+                return result.to_bytes()
+            return Response(str(result)).to_bytes()
+
+        except Exception as e:
+            traceback.print_exc()
+            return Request(f"<h1> 500 {e}</h1>", status=500).to_bytes()
+    def run(self, host = "127.0.0.1", port = 8080):
+
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+
+        server.bind((host, port))
+
+        server.listen(5)
+        print(f"* server is listening on http:// {host}:{port}")
+
+        while True:
+            conn, _ = server.accept()
+
+            with conn:
+                raw = conn.recv(1024).decode("utf-8", errors="replace")
+
+                if not raw:
+                    continue
+                conn.sendall(self.handler(raw))
+app = APP()
+def index(red):
+    return "<h1>head</h1> <a href=\"/index.html\">say hello</a>"
+
+@app.route("/")
+def index(req):
+    name = req.query.get("name", ["world"])[0]
+    return f"<h1> hello {name} </h1>"
 
 if __name__ == "__main__":
-    raw = (
-        "GET /hello?name=python&age=18 HTTP/1.1\r\n"
-        "Host: 127.0.0.1:8000\r\n"
-        "User-Agent: curl/7.68.0\r\n"
-        "Accept: */*\r\n"
-        "\r\n"
-    )
-    req = Request(raw)
-    print("method:", req.method)
-    print("path:", req.path)
-    print("query:", req.query)
-    print("headers:", req.headers)
-    print("body:", repr(req.body))
+    app.run()
