@@ -40,6 +40,7 @@ class Response:
             f"\r\n"
         )
 
+
         return headers.encode("utf-8") + body_bytes
 
 class APP:
